@@ -361,7 +361,7 @@ const Board3D = (() => {
     }
 
     /* ---------- Kamera ---------- */
-    const cam = { az: 0, azTarget: 0, polar: 0.8, radius: 19.6 };
+    const cam = { az: 0, azTarget: 0, polar: 0.8, radius: 16 };
     function placeCamera() {
       const { az, polar, radius } = cam;
       camera.position.set(Math.sin(az) * Math.sin(polar) * radius, Math.cos(polar) * radius, Math.cos(az) * Math.sin(polar) * radius);

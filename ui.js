@@ -1,4 +1,5 @@
 Pieces.install();
+document.getElementById('logo').innerHTML = Pieces.svg('N', 'w');
 const icon = (t, c, cls = '') => Pieces.svg(t, c).replace('class="pc', `class="${cls} pc`);
 const VALUE = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 0 };
 const START_COUNT = { P: 8, N: 2, B: 2, R: 2, Q: 1 };
@@ -163,7 +164,7 @@ function material(color) {
 }
 
 function renderPlayers() {
-  const names = settings.mode === 'ai' ? { w: 'Du', b: `Computer · ${{ 1: 'Leicht', 3: 'Mittel', 4: 'Schwer' }[settings.level]}` }
+  const names = settings.mode === 'ai' ? { w: 'Du', b: 'Computer' }
                                        : { w: 'Weiß', b: 'Schwarz' };
   const slots = { top: flipped ? 'w' : 'b', bottom: flipped ? 'b' : 'w' };
   for (const [slot, color] of Object.entries(slots)) {
@@ -213,11 +214,12 @@ function showGameOver() {
   if (!over) return;
   const mate = over.text.startsWith('Schachmatt');
   const winner = mate ? (state.turn === 'w' ? 'b' : 'w') : null;
-  let title = 'Remis', icon = '🤝';
-  if (mate && settings.mode === 'ai') { title = winner === 'w' ? 'Gewonnen!' : 'Verloren'; icon = winner === 'w' ? '🏆' : '♚'; }
-  else if (mate) { title = (winner === 'w' ? 'Weiß' : 'Schwarz') + ' gewinnt'; icon = '🏆'; }
-  openModal(`<div class="big">${icon}</div><h2>${title}</h2><p>${over.text}</p>
-    <button class="btn primary" id="again">Neues Spiel</button>`);
+  let title = 'Remis', won = false;
+  if (mate && settings.mode === 'ai') { won = winner === 'w'; title = won ? 'Gewonnen' : 'Verloren'; }
+  else if (mate) { won = true; title = (winner === 'w' ? 'Weiß' : 'Schwarz') + ' gewinnt'; }
+  const emblem = Pieces.svg('K', winner || 'w');
+  openModal(`<div class="emblem${won ? ' win' : ''}">${emblem}</div><h2>${title}</h2><p>${over.text}</p>
+    <button class="btn primary" id="again">Neue Partie</button>`);
   $('again').onclick = reset;
 }
 

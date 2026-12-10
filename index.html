@@ -3,20 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0f1117">
+<meta name="theme-color" content="#0b0c0f">
 <title>Schach</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="app">
-    <section class="play">
+    <main class="stage">
       <div class="player" id="top-player">
         <div class="avatar" id="top-avatar"></div>
         <div class="pinfo">
           <div class="pname" id="top-name"></div>
           <div class="captured" id="top-captured"></div>
         </div>
-        <div class="turn-dot"></div>
+        <span class="turn-badge">Am Zug</span>
       </div>
 
       <div class="board-wrap">
@@ -30,63 +30,60 @@
           <div class="pname" id="bottom-name"></div>
           <div class="captured" id="bottom-captured"></div>
         </div>
-        <div class="turn-dot"></div>
+        <span class="turn-badge">Am Zug</span>
       </div>
-    </section>
+    </main>
 
-    <aside class="panel">
+    <aside class="side">
       <header class="brand">
-        <div class="logo">♞</div>
-        <div>
+        <div class="logo" id="logo" aria-hidden="true"></div>
+        <div class="brand-text">
           <h1>Schach</h1>
           <p id="status" class="status">Weiß am Zug</p>
         </div>
       </header>
 
-      <div class="group" id="view-group">
-        <span class="label">Ansicht</span>
-        <div class="segmented" id="view">
-          <button data-value="3d">3D</button>
-          <button data-value="2d">2D</button>
-        </div>
-      </div>
+      <button class="btn primary" id="reset">Neues Spiel</button>
 
-      <div class="group">
-        <span class="label">Modus</span>
-        <div class="segmented" id="mode">
-          <button data-value="ai" class="active">Gegen Computer</button>
-          <button data-value="pvp">2 Spieler</button>
+      <section class="settings">
+        <div class="row" id="view-group">
+          <span class="label">Ansicht</span>
+          <div class="segmented" id="view">
+            <button data-value="3d">3D</button>
+            <button data-value="2d">2D</button>
+          </div>
         </div>
-      </div>
-
-      <div class="group" id="level-group">
-        <span class="label">Stärke</span>
-        <div class="segmented" id="level">
-          <button data-value="1">Leicht</button>
-          <button data-value="3" class="active">Mittel</button>
-          <button data-value="4">Schwer</button>
+        <div class="row">
+          <span class="label">Gegner</span>
+          <div class="segmented" id="mode">
+            <button data-value="ai" class="active">Computer</button>
+            <button data-value="pvp">Mensch</button>
+          </div>
         </div>
-      </div>
+        <div class="row" id="level-group">
+          <span class="label">Stärke</span>
+          <div class="segmented" id="level">
+            <button data-value="1">Leicht</button>
+            <button data-value="3" class="active">Mittel</button>
+            <button data-value="4">Schwer</button>
+          </div>
+        </div>
+      </section>
 
-      <div class="group grow">
-        <span class="label">Züge</span>
+      <section class="history">
+        <div class="history-head">
+          <span class="label">Partie</span>
+          <div class="tools">
+            <button class="icon-btn" id="undo" title="Zug zurücknehmen (Strg+Z)" aria-label="Zug zurücknehmen">
+              <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>
+            </button>
+            <button class="icon-btn" id="flip" title="Brett drehen" aria-label="Brett drehen">
+              <svg viewBox="0 0 24 24"><path d="M7 4v16M7 4 3 8M7 4l4 4M17 20V4m0 16-4-4m4 4 4-4"/></svg>
+            </button>
+          </div>
+        </div>
         <div class="moves" id="moves"><div class="empty">Noch keine Züge</div></div>
-      </div>
-
-      <div class="actions">
-        <button class="btn" id="undo" title="Zug zurücknehmen">
-          <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>
-          Zurück
-        </button>
-        <button class="btn" id="flip" title="Brett drehen">
-          <svg viewBox="0 0 24 24"><path d="M7 4v16M7 4 3 8M7 4l4 4M17 20V4m0 16-4-4m4 4 4-4"/></svg>
-          Drehen
-        </button>
-        <button class="btn primary" id="reset">
-          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-          Neues Spiel
-        </button>
-      </div>
+      </section>
     </aside>
   </div>
 
