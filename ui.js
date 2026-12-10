@@ -11,19 +11,25 @@ const modalEl = $('modal'), cardEl = $('modal-card');
 const settings = { mode: 'ai', level: 3, view: localStorage.getItem('chess-view') || '3d' };
 let state, stack, keys, sans, selected, lastMove, over, thinking, gameId = 0;
 let flipped = false, sqEls = [], drag = null;
+let moveLog = [];                                   // Züge für die Online-Synchronisierung
+const net = { status: 'idle', color: 'w', code: null, joinCode: null, error: '' };
 
 /* ---------- Spielablauf ---------- */
 
 function reset() {
   gameId++;
   state = Chess.initial();
-  stack = []; keys = [Chess.positionKey(state)]; sans = [];
+  stack = []; keys = [Chess.positionKey(state)]; sans = []; moveLog = [];
   selected = null; lastMove = null; over = null; thinking = false;
   closeModal();
   render();
 }
 
-const humanTurn = () => settings.mode === 'pvp' || state.turn === 'w';
+function humanTurn() {
+  if (settings.mode === 'pvp') return true;
+  if (settings.mode === 'online') return net.status === 'connected' && state.turn === net.color;
+  return state.turn === 'w';
+}
 const movesFrom = sq => Chess.legalMoves(state).filter(m => m.from === sq);
 
 function tryMove(from, to, animate) {
@@ -34,8 +40,10 @@ function tryMove(from, to, animate) {
   return true;
 }
 
-function play(m, animate = true) {
-  stack.push({ state, lastMove, sans: sans.slice(), keys: keys.slice() });
+function play(m, animate = true, remote = false) {
+  stack.push({ state, lastMove, sans: sans.slice(), keys: keys.slice(), moveLog: moveLog.slice() });
+  moveLog.push({ from: m.from, to: m.to, promo: m.promo || null });
+  if (settings.mode === 'online' && !remote) Online.send({ t: 'move', n: moveLog.length - 1, m: moveLog[moveLog.length - 1] });
   sans.push(Chess.san(state, m));
   state = Chess.apply(state, m);
   keys.push(Chess.positionKey(state));
@@ -44,7 +52,7 @@ function play(m, animate = true) {
   over = res.over ? res : null;
   render(animate ? m : null);
   if (over) setTimeout(showGameOver, 450);
-  else if (!humanTurn()) computerMove();
+  else if (settings.mode === 'ai' && state.turn === 'b') computerMove();
 }
 
 function computerMove() {
@@ -59,11 +67,11 @@ function computerMove() {
 }
 
 function undo() {
-  if (thinking || !stack.length) return;
+  if (thinking || !stack.length || settings.mode === 'online') return;
   let steps = settings.mode === 'ai' && state.turn === 'w' && stack.length >= 2 ? 2 : 1;
   let snap;
   while (steps-- && stack.length) snap = stack.pop();
-  ({ state, lastMove } = snap); sans = snap.sans; keys = snap.keys;
+  ({ state, lastMove } = snap); sans = snap.sans; keys = snap.keys; moveLog = snap.moveLog;
   over = null; selected = null;
   render();
 }
@@ -129,6 +137,10 @@ function render(animMove = null) {
   statusEl.classList.toggle('alert', !over && Chess.inCheck(state));
   statusEl.textContent = over ? over.text
     : thinking ? 'Computer denkt …'
+    : settings.mode === 'online' && net.status !== 'connected' ? 'Online-Spiel – noch nicht verbunden'
+    : settings.mode === 'online' && state.turn !== net.color ? 'Gegner ist am Zug'
+    : settings.mode === 'online' && Chess.inCheck(state) ? 'Du stehst im Schach!'
+    : settings.mode === 'online' ? 'Du bist am Zug'
     : Chess.inCheck(state) ? `${who} steht im Schach!`
     : `${who} am Zug`;
 }
@@ -164,7 +176,8 @@ function material(color) {
 }
 
 function renderPlayers() {
-  const names = settings.mode === 'ai' ? { w: 'Du', b: 'Computer' }
+  const names = settings.mode === 'online' ? { [net.color]: 'Du', [net.color === 'w' ? 'b' : 'w']: net.status === 'connected' ? 'Gegner' : 'Wartet …' }
+    : settings.mode === 'ai' ? { w: 'Du', b: 'Computer' }
                                        : { w: 'Weiß', b: 'Schwarz' };
   const slots = { top: flipped ? 'w' : 'b', bottom: flipped ? 'b' : 'w' };
   for (const [slot, color] of Object.entries(slots)) {
@@ -215,7 +228,8 @@ function showGameOver() {
   const mate = over.text.startsWith('Schachmatt');
   const winner = mate ? (state.turn === 'w' ? 'b' : 'w') : null;
   let title = 'Remis', won = false;
-  if (mate && settings.mode === 'ai') { won = winner === 'w'; title = won ? 'Gewonnen' : 'Verloren'; }
+  const me = settings.mode === 'ai' ? 'w' : settings.mode === 'online' ? net.color : null;
+  if (mate && me) { won = winner === me; title = won ? 'Gewonnen' : 'Verloren'; }
   else if (mate) { won = true; title = (winner === 'w' ? 'Weiß' : 'Schwarz') + ' gewinnt'; }
   const emblem = Pieces.svg('K', winner || 'w');
   openModal(`<div class="emblem${won ? ' win' : ''}">${emblem}</div><h2>${title}</h2><p>${over.text}</p>
@@ -295,13 +309,10 @@ function segmented(id, key, onChange) {
     onChange();
   });
 }
-segmented('mode', 'mode', () => {
-  $('level-group').style.display = settings.mode === 'ai' ? '' : 'none';
-  reset();
-});
+segmented('mode', 'mode', () => setMode(settings.mode));
 segmented('level', 'level', () => render());
 
-$('reset').onclick = reset;
+$('reset').onclick = () => { if (settings.mode === 'online') Online.send({ t: 'reset' }); reset(); };
 $('undo').onclick = undo;
 $('flip').onclick = () => { flipped = !flipped; buildBoard(); board3d?.flip(flipped); render(); };
 document.addEventListener('keydown', e => {
@@ -334,6 +345,126 @@ function setView(v) {
 if (!Board3D.supported()) $('view-group').style.display = 'none';
 segmented('view', 'view', () => setView(settings.view));
 
+/* ---------- Online-Spiel ---------- */
+
+function setFlip(f) { flipped = f; buildBoard(); board3d?.flip(f); }
+
+function setMode(mode) {
+  if (settings.mode === 'online' && mode !== 'online') { Online.leave(); Object.assign(net, { status: 'idle', color: 'w', code: null, joinCode: null }); setFlip(false); }
+  settings.mode = mode;
+  $('mode').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.value === mode));
+  $('level-group').style.display = mode === 'ai' ? '' : 'none';
+  $('online-box').classList.toggle('hidden', mode !== 'online');
+  document.body.classList.toggle('mode-online', mode === 'online');
+  reset();
+  renderOnline();
+}
+
+const inviteLink = () => location.href.split('#')[0] + '#join=' + net.code;
+const COLOR_NAME = { w: 'Weiß', b: 'Schwarz' };
+
+function renderOnline() {
+  const box = $('online-box');
+  if (settings.mode !== 'online') return;
+  const local = location.protocol === 'file:';
+  let html = '';
+  switch (net.status) {
+    case 'idle':
+      html = `<p class="hint">Spiele live gegen jemanden auf einem anderen Gerät. Du erstellst einen Link und schickst ihn deinem Gegner.</p>
+        <button class="btn secondary" id="host-btn">Einladungslink erstellen</button>`;
+      break;
+    case 'connecting': case 'joining':
+      html = `<div class="net-state"><span class="dot wait"></span>${net.status === 'joining' ? 'Trete dem Spiel bei …' : 'Erstelle Spiel …'}</div>`;
+      break;
+    case 'waiting':
+      html = `<p class="hint">Schicke diesen Link deinem Gegner:</p>
+        <div class="link-row"><input id="invite" readonly value="${inviteLink()}"><button class="btn secondary small" id="copy-btn">Kopieren</button></div>
+        ${local ? '<p class="warn">Du hast das Spiel als lokale Datei geöffnet. Damit der Link bei deinem Gegner funktioniert, öffne das Spiel über die Website (GitHub Pages).</p>' : ''}
+        <div class="net-state"><span class="dot wait"></span>Warte auf Gegner …</div>`;
+      break;
+    case 'connected':
+      html = `<div class="net-row"><div class="net-state"><span class="dot ok"></span>Verbunden · du spielst ${COLOR_NAME[net.color]}</div>
+        <button class="link-btn" id="leave-btn">Verlassen</button></div>`;
+      break;
+    case 'closed':
+      html = `<div class="net-state"><span class="dot off"></span>Verbindung zum Gegner getrennt.</div>
+        <button class="btn secondary" id="host-btn">Neuen Link erstellen</button>`;
+      break;
+    case 'error':
+      html = `<div class="net-state"><span class="dot off"></span>${net.error}</div>
+        <button class="btn secondary" id="${net.joinCode ? 'rejoin-btn' : 'host-btn'}">Erneut versuchen</button>`;
+      break;
+  }
+  box.innerHTML = html;
+  $('host-btn') && ($('host-btn').onclick = startHost);
+  $('rejoin-btn') && ($('rejoin-btn').onclick = () => startJoin(net.joinCode));
+  $('leave-btn') && ($('leave-btn').onclick = () => setMode('pvp'));
+  if ($('copy-btn')) $('copy-btn').onclick = async () => {
+    const inp = $('invite');
+    try { await navigator.clipboard.writeText(inp.value); } catch { inp.select(); document.execCommand('copy'); }
+    $('copy-btn').textContent = 'Kopiert ✓';
+    setTimeout(() => $('copy-btn') && ($('copy-btn').textContent = 'Kopieren'), 1500);
+  };
+}
+
+function startHost() {
+  Object.assign(net, { status: 'connecting', color: 'w', joinCode: null });
+  setFlip(false); reset(); renderOnline();
+  Online.host();
+}
+
+function startJoin(code) {
+  Object.assign(net, { status: 'joining', joinCode: code });
+  renderOnline();
+  Online.join(code);
+}
+
+// Stellung aus einer Zugliste wiederherstellen
+function replay(moves) {
+  reset();
+  for (const mv of moves) {
+    const m = Chess.legalMoves(state).find(x => x.from === mv.from && x.to === mv.to && (x.promo || null) === (mv.promo || null));
+    if (!m) break;
+    play(m, false, true);
+  }
+}
+
+Online.on({
+  onHostReady(code) { net.code = code; net.status = 'waiting'; renderOnline(); render(); },
+  onConnect(isHost) {
+    net.status = 'connected';
+    if (isHost) Online.send({ t: 'hello', color: 'b', moves: moveLog });
+    renderOnline(); render();
+  },
+  onData(d) {
+    if (!d || typeof d !== 'object') return;
+    if (d.t === 'hello') {
+      net.color = d.color === 'b' ? 'b' : 'w';
+      setFlip(net.color === 'b');
+      replay(Array.isArray(d.moves) ? d.moves : []);
+      renderOnline(); render();
+    } else if (d.t === 'move') {
+      if (d.n !== moveLog.length) { Online.send({ t: 'sync' }); return; }
+      const m = Chess.legalMoves(state).find(x => x.from === d.m.from && x.to === d.m.to && (x.promo || null) === (d.m.promo || null));
+      if (m) play(m, true, true); else Online.send({ t: 'sync' });
+    } else if (d.t === 'sync' && net.color === 'w') {
+      Online.send({ t: 'hello', color: 'b', moves: moveLog });
+    } else if (d.t === 'reset') {
+      reset();
+    } else if (d.t === 'full') {
+      net.status = 'error'; net.error = 'Dieses Spiel hat schon zwei Spieler.'; renderOnline();
+    }
+  },
+  onClose() { if (settings.mode === 'online') { net.status = 'closed'; renderOnline(); render(); } },
+  onError(msg) { if (settings.mode === 'online' && net.status !== 'connected') { net.status = 'error'; net.error = msg; renderOnline(); render(); } },
+});
+
+if (!Online.supported()) $('mode').querySelector('[data-value="online"]').style.display = 'none';
+
 buildBoard();
 setView(settings.view);
 reset();
+
+// Einladungslink geöffnet?
+const joinMatch = location.hash.match(/^#join=([a-z0-9]{4,12})$/);
+if (joinMatch && Online.supported()) { setMode('online'); startJoin(joinMatch[1]); }

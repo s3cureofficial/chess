@@ -57,7 +57,8 @@
           <span class="label">Gegner</span>
           <div class="segmented" id="mode">
             <button data-value="ai" class="active">Computer</button>
-            <button data-value="pvp">Mensch</button>
+            <button data-value="pvp">Lokal</button>
+            <button data-value="online">Online</button>
           </div>
         </div>
         <div class="row" id="level-group">
@@ -69,6 +70,8 @@
           </div>
         </div>
       </section>
+
+      <section class="online hidden" id="online-box"></section>
 
       <section class="history">
         <div class="history-head">
@@ -94,6 +97,8 @@
   <script src="chess.js"></script>
   <script src="pieces.js"></script>
   <script src="vendor/three.min.js"></script>
+  <script src="vendor/peerjs.min.js"></script>
+  <script src="online.js"></script>
   <script src="board3d.js"></script>
   <script src="ui.js"></script>
 </body>
