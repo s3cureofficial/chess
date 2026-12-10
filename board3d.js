@@ -212,9 +212,9 @@ const Board3D = (() => {
       const g = c.getContext('2d');
       for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
         const dark = (r + f) % 2 === 1;
-        grain(g, f * u, r * u, u, u, dark ? '#6a4630' : '#e9d4ae', dark ? '#2b170c' : '#a7804f', (r + f) % 2 === 0 ? r % 2 === 0 : f % 2 === 0);
+        grain(g, f * u, r * u, u, u, dark ? '#34353a' : '#ebe8e1', dark ? '#6d6e75' : '#a9a397', (r + f) % 2 === 0 ? r % 2 === 0 : f % 2 === 0);
       }
-      g.strokeStyle = 'rgba(30,15,5,0.55)'; g.lineWidth = 2;
+      g.strokeStyle = 'rgba(10,10,12,0.5)'; g.lineWidth = 2;
       for (let k = 0; k <= 8; k++) { g.beginPath(); g.moveTo(k * u, 0); g.lineTo(k * u, S); g.moveTo(0, k * u); g.lineTo(S, k * u); g.stroke(); }
       return canvasTex(c);
     })();
@@ -224,14 +224,14 @@ const Board3D = (() => {
     const frameTex = (() => {
       const S = 2048, c = document.createElement('canvas'); c.width = c.height = S;
       const g = c.getContext('2d'), u = S / FR, m = (FR - 8) / 2 * u;
-      grain(g, 0, 0, S, m, '#3a2416', '#140904', false);
-      grain(g, 0, S - m, S, m, '#3a2416', '#140904', false);
-      grain(g, 0, m, m, S - 2 * m, '#3a2416', '#140904', true);
-      grain(g, S - m, m, m, S - 2 * m, '#3a2416', '#140904', true);
-      g.strokeStyle = '#c9a25a'; g.lineWidth = 5;
+      grain(g, 0, 0, S, m, '#1d1e22', '#46474d', false);
+      grain(g, 0, S - m, S, m, '#1d1e22', '#46474d', false);
+      grain(g, 0, m, m, S - 2 * m, '#1d1e22', '#46474d', true);
+      grain(g, S - m, m, m, S - 2 * m, '#1d1e22', '#46474d', true);
+      g.strokeStyle = '#b9bcc4'; g.lineWidth = 5;
       g.strokeRect(m - 14, m - 14, S - 2 * m + 28, S - 2 * m + 28);
       g.lineWidth = 2; g.strokeRect(m * 0.28, m * 0.28, S - m * 0.56, S - m * 0.56);
-      g.fillStyle = '#d8b46a'; g.font = `600 ${Math.round(u * 0.3)}px Georgia, "Times New Roman", serif`;
+      g.fillStyle = '#cfd2d9'; g.font = `600 ${Math.round(u * 0.3)}px Georgia, "Times New Roman", serif`;
       g.textAlign = 'center'; g.textBaseline = 'middle';
       for (let k = 0; k < 8; k++) {
         const p = m + (k + 0.5) * u, e = m * 0.62;
@@ -251,7 +251,7 @@ const Board3D = (() => {
     frameGeo.rotateX(-Math.PI / 2);
     const frame = new T.Mesh(frameGeo, [
       new T.MeshPhysicalMaterial({ map: frameTex, roughness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.18 }),
-      new T.MeshPhysicalMaterial({ color: 0x2a190f, roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.25 }),
+      new T.MeshPhysicalMaterial({ color: 0x18191c, roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.25 }),
     ]);
     frame.position.y = -0.47;
     frame.receiveShadow = true; frame.castShadow = true;
@@ -259,7 +259,7 @@ const Board3D = (() => {
 
     // Spielfläche leicht eingelassen
     const surfaceMat = new T.MeshPhysicalMaterial({ map: boardTex, roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.12 });
-    const surfaceSide = new T.MeshStandardMaterial({ color: 0x1c100a, roughness: 0.6 });
+    const surfaceSide = new T.MeshStandardMaterial({ color: 0x0e0e10, roughness: 0.6 });
     const surface = new T.Mesh(new T.BoxGeometry(8, 0.06, 8), [surfaceSide, surfaceSide, surfaceMat, surfaceSide, surfaceSide, surfaceSide]);
     surface.position.y = -0.03;
     surface.receiveShadow = true;
