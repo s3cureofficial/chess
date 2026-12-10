@@ -4,8 +4,8 @@ const Board3D = (() => {
   const T = THREE;
   const COLORS = {
     light: 0xdfe3ea, dark: 0x7f91ae, frame: 0x262b3a,
-    sel: 0x7c9cff, last: 0xf5c84b, check: 0xff4b5e,
-    white: 0xf4f1ea, black: 0x23262f,
+    sel: 0x6f8dff, last: 0xf2c94c, check: 0xff3b4e,
+    white: 0xf3ece0, black: 0x1d1f26,
   };
   const pos = i => new T.Vector3(i % 8 - 3.5, 0, Math.floor(i / 8) - 3.5);
 
@@ -80,7 +80,7 @@ const Board3D = (() => {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.toneMapping = T.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.0;
     renderer.outputColorSpace = T.SRGBColorSpace;
     renderer.domElement.className = 'board3d-canvas';
     container.appendChild(renderer.domElement);
@@ -88,67 +88,144 @@ const Board3D = (() => {
     const scene = new T.Scene();
     const camera = new T.PerspectiveCamera(34, 1, 0.1, 100);
 
+    // Umgebung für Spiegelungen: weiches Studio mit zwei Lichtflächen
+    const pmrem = new T.PMREMGenerator(renderer);
+    const envScene = new T.Scene();
+    envScene.add(new T.Mesh(new T.SphereGeometry(20, 32, 16), new T.MeshBasicMaterial({ color: 0x1b1f2c, side: T.BackSide })));
+    for (const [x, y, z, w, h, c] of [[-6, 9, 6, 10, 6, 0xffffff], [8, 4, -6, 6, 4, 0xb9a6ff], [0, -8, 0, 30, 30, 0x0c0e14]]) {
+      const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: c, side: T.DoubleSide }));
+      m.position.set(x, y, z); m.lookAt(0, 0, 0); envScene.add(m);
+    }
+    scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+
     // Licht
-    scene.add(new T.HemisphereLight(0xdfe6ff, 0x1a1d27, 0.9));
-    const sun = new T.DirectionalLight(0xffffff, 2.2);
+    scene.add(new T.HemisphereLight(0xe8ecff, 0x20180f, 0.35));
+    const sun = new T.DirectionalLight(0xfff4e6, 2.6);
     sun.position.set(-5, 12, 6);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 });
+    Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 30 });
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.025;
-    sun.shadow.radius = 4;
+    sun.shadow.radius = 5;
     scene.add(sun);
-    const rim = new T.DirectionalLight(0xa78bfa, 0.7);
+    const rim = new T.DirectionalLight(0xb7a8f5, 0.45);
     rim.position.set(6, 5, -8);
     scene.add(rim);
 
-    // Rahmen mit Beschriftung
-    const frameTex = (() => {
-      const c = document.createElement('canvas'); c.width = c.height = 1024;
-      const g = c.getContext('2d');
-      g.fillStyle = '#262b3a'; g.fillRect(0, 0, 1024, 1024);
-      g.fillStyle = '#9aa6c2'; g.font = '600 40px Inter, system-ui, sans-serif';
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      const u = 1024 / 9.2, off = 0.6 * u;
-      for (let k = 0; k < 8; k++) {
-        const p = off + (k + 0.5) * u;
-        g.fillText('abcdefgh'[k], p, 1024 - off / 2); g.fillText('abcdefgh'[k], p, off / 2);
-        g.fillText(8 - k, off / 2, p); g.fillText(8 - k, 1024 - off / 2, p);
+    /* ---------- Holztexturen (prozedural) ---------- */
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    function grain(g, x, y, w, h, base, dark, vertical) {
+      g.save();
+      g.beginPath(); g.rect(x, y, w, h); g.clip();
+      g.fillStyle = base; g.fillRect(x, y, w, h);
+      const len = vertical ? h : w, across = vertical ? w : h;
+      for (let k = 0; k < across * 0.55; k++) {
+        const o = rnd() * across, amp = 1 + rnd() * 4, freq = 0.004 + rnd() * 0.01, ph = rnd() * 6;
+        g.strokeStyle = dark; g.globalAlpha = 0.04 + rnd() * 0.12; g.lineWidth = 0.6 + rnd() * 1.8;
+        g.beginPath();
+        for (let t = 0; t <= len; t += 8) {
+          const d = o + Math.sin(t * freq + ph) * amp + Math.sin(t * freq * 3.1) * amp * 0.3;
+          vertical ? (t ? g.lineTo(x + d, y + t) : g.moveTo(x + d, y + t)) : (t ? g.lineTo(x + t, y + d) : g.moveTo(x + t, y + d));
+        }
+        g.stroke();
       }
-      const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
+      // leichte Helligkeitsschwankung
+      const lg = vertical ? g.createLinearGradient(x, y, x + w, y) : g.createLinearGradient(x, y, x, y + h);
+      lg.addColorStop(0, 'rgba(255,255,255,0.06)'); lg.addColorStop(0.5, 'rgba(0,0,0,0.05)'); lg.addColorStop(1, 'rgba(255,255,255,0.04)');
+      g.globalAlpha = 1; g.fillStyle = lg; g.fillRect(x, y, w, h);
+      g.restore();
+    }
+    const canvasTex = (c, srgb = true) => {
+      const t = new T.CanvasTexture(c);
+      if (srgb) t.colorSpace = T.SRGBColorSpace;
+      t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return t;
+    };
+
+    // Spielfläche: Ahorn & Nussbaum, Maserung wechselt die Richtung (Parkett)
+    const boardTex = (() => {
+      const S = 2048, u = S / 8, c = document.createElement('canvas'); c.width = c.height = S;
+      const g = c.getContext('2d');
+      for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+        const dark = (r + f) % 2 === 1;
+        grain(g, f * u, r * u, u, u, dark ? '#6a4630' : '#e9d4ae', dark ? '#2b170c' : '#a7804f', (r + f) % 2 === 0 ? r % 2 === 0 : f % 2 === 0);
+      }
+      g.strokeStyle = 'rgba(30,15,5,0.55)'; g.lineWidth = 2;
+      for (let k = 0; k <= 8; k++) { g.beginPath(); g.moveTo(k * u, 0); g.lineTo(k * u, S); g.moveTo(0, k * u); g.lineTo(S, k * u); g.stroke(); }
+      return canvasTex(c);
+    })();
+
+    // Rahmen: dunkles Holz mit goldener Einlage und Beschriftung
+    const FR = 9.8, half = FR / 2;
+    const frameTex = (() => {
+      const S = 2048, c = document.createElement('canvas'); c.width = c.height = S;
+      const g = c.getContext('2d'), u = S / FR, m = (FR - 8) / 2 * u;
+      grain(g, 0, 0, S, m, '#3a2416', '#140904', false);
+      grain(g, 0, S - m, S, m, '#3a2416', '#140904', false);
+      grain(g, 0, m, m, S - 2 * m, '#3a2416', '#140904', true);
+      grain(g, S - m, m, m, S - 2 * m, '#3a2416', '#140904', true);
+      g.strokeStyle = '#c9a25a'; g.lineWidth = 5;
+      g.strokeRect(m - 14, m - 14, S - 2 * m + 28, S - 2 * m + 28);
+      g.lineWidth = 2; g.strokeRect(m * 0.28, m * 0.28, S - m * 0.56, S - m * 0.56);
+      g.fillStyle = '#d8b46a'; g.font = `600 ${Math.round(u * 0.3)}px Georgia, "Times New Roman", serif`;
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (let k = 0; k < 8; k++) {
+        const p = m + (k + 0.5) * u, e = m * 0.62;
+        g.fillText('abcdefgh'[k], p, S - e); g.fillText('abcdefgh'[k], p, e);
+        g.fillText(8 - k, e, p); g.fillText(8 - k, S - e, p);
+      }
+      const t = canvasTex(c);
+      t.repeat.set(1 / FR, 1 / FR); t.offset.set(0.5, 0.5);
       return t;
     })();
-    const frameMat = new T.MeshStandardMaterial({ color: COLORS.frame, roughness: 0.55, metalness: 0.1 });
-    const frame = new T.Mesh(new T.BoxGeometry(9.2, 0.42, 9.2), [
-      frameMat, frameMat, new T.MeshStandardMaterial({ map: frameTex, roughness: 0.55 }), frameMat, frameMat, frameMat,
+
+    const shape = new T.Shape(), rr = 0.35;
+    shape.moveTo(-half + rr, -half); shape.lineTo(half - rr, -half); shape.quadraticCurveTo(half, -half, half, -half + rr);
+    shape.lineTo(half, half - rr); shape.quadraticCurveTo(half, half, half - rr, half); shape.lineTo(-half + rr, half);
+    shape.quadraticCurveTo(-half, half, -half, half - rr); shape.lineTo(-half, -half + rr); shape.quadraticCurveTo(-half, -half, -half + rr, -half);
+    const frameGeo = new T.ExtrudeGeometry(shape, { depth: 0.38, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 5, curveSegments: 12 });
+    frameGeo.rotateX(-Math.PI / 2);
+    const frame = new T.Mesh(frameGeo, [
+      new T.MeshPhysicalMaterial({ map: frameTex, roughness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.18 }),
+      new T.MeshPhysicalMaterial({ color: 0x2a190f, roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.25 }),
     ]);
-    frame.position.y = -0.235;
-    frame.receiveShadow = true;
+    frame.position.y = -0.47;
+    frame.receiveShadow = true; frame.castShadow = true;
     scene.add(frame);
 
-    // Felder
-    const tiles = [], tileBase = [];
-    const tileGeo = new T.BoxGeometry(1, 0.06, 1);
+    // Spielfläche leicht eingelassen
+    const surfaceMat = new T.MeshPhysicalMaterial({ map: boardTex, roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.12 });
+    const surfaceSide = new T.MeshStandardMaterial({ color: 0x1c100a, roughness: 0.6 });
+    const surface = new T.Mesh(new T.BoxGeometry(8, 0.06, 8), [surfaceSide, surfaceSide, surfaceMat, surfaceSide, surfaceSide, surfaceSide]);
+    surface.position.y = -0.03;
+    surface.receiveShadow = true;
+    scene.add(surface);
+
+    // Schatten auf dem "Tisch" unter dem Brett
+    const ground = new T.Mesh(new T.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new T.ShadowMaterial({ opacity: 0.45 }));
+    ground.position.y = -0.55; ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Farbige Feldmarkierungen (letzter Zug, Auswahl, Schach)
+    const overlayGeo = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const overlays = [];
     for (let i = 0; i < 64; i++) {
-      const r = Math.floor(i / 8), c = i % 8, base = new T.Color((r + c) % 2 ? COLORS.dark : COLORS.light);
-      const m = new T.Mesh(tileGeo, new T.MeshStandardMaterial({ color: base.clone(), roughness: 0.45, metalness: 0.05 }));
-      m.position.copy(pos(i)).setY(-0.03);
-      m.receiveShadow = true;
-      m.userData.sq = i;
-      tiles.push(m); tileBase.push(base);
-      scene.add(m);
+      const m = new T.Mesh(overlayGeo, new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+      m.position.copy(pos(i)).setY(0.003); m.visible = false; m.renderOrder = 1;
+      scene.add(m); overlays.push(m);
     }
 
     // Zugmarkierungen
-    const markMat = new T.MeshBasicMaterial({ color: 0x141e3c, transparent: true, opacity: 0.3, depthWrite: false });
+    const markMat = new T.MeshBasicMaterial({ color: 0x1a0f06, transparent: true, opacity: 0.38, depthWrite: false });
     const dotGeo = new T.CircleGeometry(0.15, 32).rotateX(-Math.PI / 2);
     const ringGeo = new T.RingGeometry(0.4, 0.47, 48).rotateX(-Math.PI / 2);
     const dots = [], rings = [];
     for (let i = 0; i < 64; i++) {
       for (const [geo, arr] of [[dotGeo, dots], [ringGeo, rings]]) {
         const m = new T.Mesh(geo, markMat);
-        m.position.copy(pos(i)).setY(0.005);
+        m.position.copy(pos(i)).setY(0.006);
         m.visible = false; m.renderOrder = 1;
         scene.add(m); arr.push(m);
       }
@@ -156,8 +233,8 @@ const Board3D = (() => {
 
     // Figuren-Vorlagen
     const mats = {
-      w: new T.MeshPhysicalMaterial({ color: COLORS.white, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.25 }),
-      b: new T.MeshPhysicalMaterial({ color: COLORS.black, roughness: 0.28, metalness: 0.1, clearcoat: 0.8, clearcoatRoughness: 0.2 }),
+      w: new T.MeshPhysicalMaterial({ color: COLORS.white, roughness: 0.28, clearcoat: 0.7, clearcoatRoughness: 0.2, sheen: 0.3 }),
+      b: new T.MeshPhysicalMaterial({ color: COLORS.black, roughness: 0.22, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.1 }),
     };
     const detailMat = { w: new T.MeshStandardMaterial({ color: 0x2a2f3d }), b: new T.MeshStandardMaterial({ color: 0x9aa3bd }) };
     const parts = buildParts();
@@ -224,7 +301,7 @@ const Board3D = (() => {
     }
 
     /* ---------- Kamera ---------- */
-    const cam = { az: 0, azTarget: 0, polar: 0.68, radius: 17.2 };
+    const cam = { az: 0, azTarget: 0, polar: 0.66, radius: 19.8 };
     function placeCamera() {
       const { az, polar, radius } = cam;
       camera.position.set(Math.sin(az) * Math.sin(polar) * radius, Math.cos(polar) * radius, Math.cos(az) * Math.sin(polar) * radius);
@@ -237,8 +314,12 @@ const Board3D = (() => {
       const r = renderer.domElement.getBoundingClientRect();
       ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, camera);
-      const hit = ray.intersectObjects([...piecesRoot.children, ...tiles], true)[0];
+      const hit = ray.intersectObjects([...piecesRoot.children, surface], true)[0];
       if (!hit) return null;
+      if (hit.object === surface) {
+        const c = Math.floor(hit.point.x + 4), r = Math.floor(hit.point.z + 4);
+        return c >= 0 && c < 8 && r >= 0 && r < 8 ? r * 8 + c : null;
+      }
       let o = hit.object;
       while (o && o.userData.sq === undefined) o = o.parent;
       return o ? o.userData.sq : null;
@@ -273,18 +354,17 @@ const Board3D = (() => {
 
     /* ---------- Darstellung ---------- */
     let dirty = true, visible = true;
-    const tmp = new T.Color();
 
     function update(v) {
       selectable = v.selectable || selectable;
       sync(v.board, v.animMove);
       const hints = new Map(v.hints.map(m => [m.to, true]));
       for (let i = 0; i < 64; i++) {
-        tmp.copy(tileBase[i]);
-        if (v.lastMove && (i === v.lastMove.from || i === v.lastMove.to)) tmp.lerp(new T.Color(COLORS.last), 0.45);
-        if (i === v.selected) tmp.lerp(new T.Color(COLORS.sel), 0.7);
-        if (i === v.checkSq) tmp.lerp(new T.Color(COLORS.check), 0.75);
-        tiles[i].material.color.copy(tmp);
+        const ov = overlays[i];
+        const mark = i === v.checkSq ? [COLORS.check, 0.6] : i === v.selected ? [COLORS.sel, 0.55]
+          : v.lastMove && (i === v.lastMove.from || i === v.lastMove.to) ? [COLORS.last, 0.42] : null;
+        ov.visible = !!mark;
+        if (mark) { ov.material.color.set(mark[0]); ov.material.opacity = mark[1]; }
         const h = hints.has(i);
         dots[i].visible = h && !v.board[i];
         rings[i].visible = h && !!v.board[i];
