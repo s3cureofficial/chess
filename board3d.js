@@ -374,18 +374,26 @@ const Board3D = (() => {
       const r = renderer.domElement.getBoundingClientRect();
       ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, camera);
-      const hit = ray.intersectObjects([...piecesRoot.children, surface], true)[0];
-      if (!hit) return null;
-      if (hit.object === surface) {
-        const c = Math.floor(hit.point.x + 4), r = Math.floor(hit.point.z + 4);
-        return c >= 0 && c < 8 && r >= 0 && r < 8 ? r * 8 + c : null;
+      // Alle Treffer in Blickrichtung; ein erlaubtes Zielfeld hat Vorrang vor verdeckenden Figuren
+      let first = null;
+      for (const hit of ray.intersectObjects([...piecesRoot.children, surface], true)) {
+        let sq = null;
+        if (hit.object === surface) {
+          const c = Math.floor(hit.point.x + 4), r = Math.floor(hit.point.z + 4);
+          if (c >= 0 && c < 8 && r >= 0 && r < 8) sq = r * 8 + c;
+        } else {
+          let o = hit.object;
+          while (o && o.userData.sq === undefined) o = o.parent;
+          if (o) sq = o.userData.sq;
+        }
+        if (sq == null) continue;
+        if (targets.has(sq)) return sq;
+        if (first == null) first = sq;
       }
-      let o = hit.object;
-      while (o && o.userData.sq === undefined) o = o.parent;
-      return o ? o.userData.sq : null;
+      return first;
     }
 
-    let down = null, hoverSq = null, selectable = () => false;
+    let down = null, hoverSq = null, selectable = () => false, targets = new Set();
     const el = renderer.domElement;
     el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, az: cam.azTarget, polar: cam.polar, moved: false }; el.setPointerCapture(e.pointerId); });
     el.addEventListener('pointermove', e => {
@@ -419,6 +427,7 @@ const Board3D = (() => {
       selectable = v.selectable || selectable;
       sync(v.board, v.animMove);
       const hints = new Map(v.hints.map(m => [m.to, true]));
+      targets = new Set(hints.keys());
       for (let i = 0; i < 64; i++) {
         const ov = overlays[i];
         const mark = i === v.checkSq ? [COLORS.check, 0.6] : i === v.selected ? [COLORS.sel, 0.55]
@@ -468,9 +477,9 @@ const Board3D = (() => {
     resize();
 
     // Bildschirmposition eines Feldes (für Tests)
-    function screenPos(i) {
+    function screenPos(i, h = 0) {
       placeCamera(); camera.updateMatrixWorld();
-      const v = pos(i).project(camera), r = renderer.domElement.getBoundingClientRect();
+      const v = pos(i).setY(h).project(camera), r = renderer.domElement.getBoundingClientRect();
       return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
     }
 
