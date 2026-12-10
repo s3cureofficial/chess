@@ -4,7 +4,7 @@ const Board3D = (() => {
   const T = THREE;
   const COLORS = {
     light: 0xdfe3ea, dark: 0x7f91ae, frame: 0x262b3a,
-    sel: 0x6f8dff, last: 0xf2c94c, check: 0xff3b4e,
+    sel: 0x4f86ff, last: 0x7fa3ff, check: 0xff3b4e,
     white: 0xf0e6d2, black: 0x202228,
   };
   const pos = i => new T.Vector3(i % 8 - 3.5, 0, Math.floor(i / 8) - 3.5);
@@ -280,7 +280,7 @@ const Board3D = (() => {
     }
 
     // Zugmarkierungen
-    const markMat = new T.MeshBasicMaterial({ color: 0x1a0f06, transparent: true, opacity: 0.38, depthWrite: false });
+    const markMat = new T.MeshBasicMaterial({ color: 0x0f1116, transparent: true, opacity: 0.35, depthWrite: false });
     const dotGeo = new T.CircleGeometry(0.15, 32).rotateX(-Math.PI / 2);
     const ringGeo = new T.RingGeometry(0.4, 0.47, 48).rotateX(-Math.PI / 2);
     const dots = [], rings = [];
@@ -439,7 +439,7 @@ const Board3D = (() => {
       for (let i = 0; i < 64; i++) {
         const ov = overlays[i];
         const mark = i === v.checkSq ? [COLORS.check, 0.6] : i === v.selected ? [COLORS.sel, 0.55]
-          : v.lastMove && (i === v.lastMove.from || i === v.lastMove.to) ? [COLORS.last, 0.42] : null;
+          : v.lastMove && (i === v.lastMove.from || i === v.lastMove.to) ? [COLORS.last, 0.38] : null;
         ov.visible = !!mark;
         if (mark) { ov.material.color.set(mark[0]); ov.material.opacity = mark[1]; }
         const h = hints.has(i);
