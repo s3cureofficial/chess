@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 const boardEl = $('board'), statusEl = $('status'), movesEl = $('moves');
 const modalEl = $('modal'), cardEl = $('modal-card');
 
-const settings = { mode: 'ai', level: 3 };
+const settings = { mode: 'ai', level: 3, view: localStorage.getItem('chess-view') || '3d' };
 let state, stack, keys, sans, selected, lastMove, over, thinking, gameId = 0;
 let flipped = false, sqEls = [], drag = null;
 
@@ -115,6 +115,11 @@ function render(animMove = null) {
       slide(row * 8 + rf, row * 8 + rt);
     }
   }
+
+  board3d?.update({
+    board: state.board, selected, hints, lastMove, checkSq, animMove,
+    selectable: i => !over && !thinking && humanTurn() && state.board[i]?.[0] === state.turn,
+  });
 
   renderPlayers();
   renderMoves();
@@ -296,11 +301,37 @@ segmented('level', 'level', () => render());
 
 $('reset').onclick = reset;
 $('undo').onclick = undo;
-$('flip').onclick = () => { flipped = !flipped; buildBoard(); render(); };
+$('flip').onclick = () => { flipped = !flipped; buildBoard(); board3d?.flip(flipped); render(); };
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { selected = null; render(); }
   if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undo(); }
 });
 
+/* ---------- 3D-Ansicht ---------- */
+
+// Klick auf ein Feld in der 3D-Ansicht
+function clickSquare(i) {
+  if (over || thinking || !humanTurn()) return;
+  if (selected != null && selected !== i && tryMove(selected, i, true)) return;
+  const p = state.board[i];
+  selected = p && p[0] === state.turn && selected !== i ? i : null;
+  render();
+}
+
+let board3d = null;
+function setView(v) {
+  if (v === '3d' && !Board3D.supported()) v = '2d';
+  settings.view = v;
+  localStorage.setItem('chess-view', v);
+  $('view').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.value === v));
+  if (v === '3d' && !board3d) { board3d = Board3D.create($('board3d'), clickSquare); board3d.flip(flipped); }
+  document.querySelector('.board-wrap').classList.toggle('is-3d', v === '3d');
+  board3d?.show(v === '3d');
+  if (state) render();
+}
+if (!Board3D.supported()) $('view-group').style.display = 'none';
+segmented('view', 'view', () => setView(settings.view));
+
 buildBoard();
+setView(settings.view);
 reset();
