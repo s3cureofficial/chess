@@ -1,4 +1,5 @@
-const GLYPH = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' };
+Pieces.install();
+const icon = (t, c, cls = '') => Pieces.svg(t, c).replace('class="pc', `class="${cls} pc`);
 const VALUE = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 0 };
 const START_COUNT = { P: 8, N: 2, B: 2, R: 2, Q: 1 };
 const $ = id => document.getElementById(id);
@@ -102,7 +103,7 @@ function render(animMove = null) {
     if (!p) { el?.remove(); continue; }
     if (!el) { el = document.createElement('span'); sq.appendChild(el); }
     el.className = 'piece ' + p[0];
-    el.textContent = GLYPH[p[1]];
+    if (el.dataset.p !== p) { el.innerHTML = Pieces.svg(p[1], p[0]); el.dataset.p = p; }
     el.style.opacity = '';
   }
 
@@ -162,10 +163,10 @@ function renderPlayers() {
   const slots = { top: flipped ? 'w' : 'b', bottom: flipped ? 'b' : 'w' };
   for (const [slot, color] of Object.entries(slots)) {
     $(`${slot}-avatar`).className = 'avatar ' + color;
-    $(`${slot}-avatar`).textContent = color === 'w' ? '♔' : '♚';
+    $(`${slot}-avatar`).innerHTML = Pieces.svg('K', color);
     $(`${slot}-name`).textContent = names[color];
     const diff = material(color) - material(color === 'w' ? 'b' : 'w');
-    $(`${slot}-captured`).innerHTML = capturedBy(color).map(t => GLYPH[t]).join('') +
+    $(`${slot}-captured`).innerHTML = capturedBy(color).map(t => icon(t, color === 'w' ? 'b' : 'w', 'cap-pc')).join('') +
       (diff > 0 ? `<span class="adv">+${diff}</span>` : '');
     $(`${slot}-player`).classList.toggle('active', !over && state.turn === color);
   }
@@ -177,15 +178,15 @@ function renderMoves() {
   for (let n = 0; n < sans.length; n += 2) {
     const cur = k => (k === sans.length - 1 ? ' cur' : '');
     html += `<div class="mrow"><span class="mnum">${n / 2 + 1}.</span>` +
-      `<span class="mv${cur(n)}">${fmt(sans[n])}</span>` +
-      `<span class="mv${cur(n + 1)}">${sans[n + 1] ? fmt(sans[n + 1]) : ''}</span></div>`;
+      `<span class="mv${cur(n)}">${fmt(sans[n], 'w')}</span>` +
+      `<span class="mv${cur(n + 1)}">${sans[n + 1] ? fmt(sans[n + 1], 'w') : ''}</span></div>`;
   }
   movesEl.innerHTML = html;
   movesEl.scrollTop = movesEl.scrollHeight;
 }
 
 // Figurenbuchstaben in der Notation durch Symbole ersetzen
-const fmt = s => s.replace(/^[KQRBN]/, t => GLYPH[t]).replace(/=([QRBN])/, (_, t) => '=' + GLYPH[t]);
+const fmt = (s, c) => s.replace(/^[KQRBN]/, t => icon(t, c, 'mv-pc')).replace(/=([QRBN])/, (_, t) => '=' + icon(t, c, 'mv-pc'));
 
 /* ---------- Dialoge ---------- */
 
@@ -195,7 +196,7 @@ function closeModal() { modalEl.classList.add('hidden'); }
 function askPromotion(cands, animate) {
   const col = state.turn;
   openModal(`<h2>Umwandlung</h2><p>Wähle eine Figur</p><div class="promo-row">` +
-    'QRBN'.split('').map(t => `<button data-t="${t}" class="piece ${col}">${GLYPH[t]}</button>`).join('') +
+    'QRBN'.split('').map(t => `<button data-t="${t}">${Pieces.svg(t, col)}</button>`).join('') +
     `</div>`);
   cardEl.querySelectorAll('button').forEach(b => b.onclick = () => {
     closeModal();
@@ -236,7 +237,8 @@ boardEl.addEventListener('pointerdown', e => {
     const pieceEl = sq.querySelector('.piece');
     const ghost = pieceEl.cloneNode(true);
     ghost.classList.add('dragging');
-    ghost.style.fontSize = getComputedStyle(pieceEl).fontSize;
+    const r = pieceEl.getBoundingClientRect();
+    ghost.style.width = r.width + 'px'; ghost.style.height = r.height + 'px';
     drag = { from: i, ghost, pieceEl, startX: e.clientX, startY: e.clientY, moved: false, wasSelected, hover: null };
     boardEl.setPointerCapture(e.pointerId);
   } else {

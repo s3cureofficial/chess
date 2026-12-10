@@ -21,6 +21,7 @@ Ein vollständiges Schachspiel im Browser – reines HTML, CSS und JavaScript, o
 | Datei | Inhalt |
 |---|---|
 | `chess.js` | Regel-Engine und KI (auch in Node nutzbar: `require('./chess.js')`) |
+| `pieces.js` | Eigene Schachfiguren als Vektorgrafik (SVG) |
 | `ui.js` | Brett-Darstellung und Bedienung |
 | `style.css` | Aussehen |
 
