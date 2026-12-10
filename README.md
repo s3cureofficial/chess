@@ -1,0 +1,29 @@
+# ♞ Schach
+
+Ein vollständiges Schachspiel im Browser – reines HTML, CSS und JavaScript, ohne Abhängigkeiten.
+
+## Features
+
+- Alle Regeln: Rochade, En passant, Bauernumwandlung (mit Auswahl), Schach, Schachmatt, Patt
+- Remis durch 50-Züge-Regel, dreifache Stellungswiederholung und ungenügendes Material
+- Zwei Modi: **2 Spieler** an einem Gerät oder **gegen den Computer** (Alpha-Beta-Suche mit Schlagzug-Verlängerung)
+- Zugliste in algebraischer Notation, Zug zurücknehmen, Brett drehen
+- Hervorhebung von möglichen Zügen, letztem Zug und Schach
+
+## Spielen
+
+`index.html` im Browser öffnen – fertig. Oder über GitHub Pages veröffentlichen.
+
+## Dateien
+
+| Datei | Inhalt |
+|---|---|
+| `chess.js` | Regel-Engine und KI (auch in Node nutzbar: `require('./chess.js')`) |
+| `ui.js` | Brett-Darstellung und Bedienung |
+| `style.css` | Aussehen |
+
+Die Zuggenerierung ist per Perft geprüft (20 / 400 / 8.902 / 197.281 Stellungen für Tiefe 1–4).
+
+## Lizenz
+
+MIT

@@ -1,0 +1,50 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; display: flex; justify-content: center;
+  font-family: system-ui, sans-serif; background: #1f2326; color: #eee;
+}
+main { width: min(92vw, 560px); padding: 16px 0; }
+h1 { margin: 0 0 12px; font-size: 1.6rem; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+button, select {
+  background: #3a4045; color: #eee; border: 1px solid #555; border-radius: 6px;
+  padding: 6px 10px; font-size: .95rem; cursor: pointer;
+}
+button:hover { background: #4a5258; }
+.status { min-height: 1.5em; margin-bottom: 8px; font-weight: 600; }
+.board {
+  display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); aspect-ratio: 1;
+  border: 4px solid #333; border-radius: 4px; user-select: none;
+}
+.sq {
+  position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; overflow: hidden;
+  font-size: min(9vw, 52px); line-height: 1; cursor: pointer;
+}
+.sq.light { background: #eed8b5; }
+.sq.dark { background: #b58863; }
+.sq.sel { background: #f6f669 !important; }
+.sq.last { box-shadow: inset 0 0 0 100px rgba(155, 199, 0, .35); }
+.sq.check { background: radial-gradient(circle, #ff3b3b 0%, #e00 30%, transparent 75%) !important; }
+.sq.hint::after {
+  content: ""; position: absolute; width: 28%; height: 28%;
+  border-radius: 50%; background: rgba(0, 0, 0, .25);
+}
+.sq.hint.cap::after {
+  width: 90%; height: 90%; background: transparent;
+  border: 5px solid rgba(0, 0, 0, .25);
+}
+.piece.w { color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 0 1px #000; }
+.piece.b { color: #111; text-shadow: 0 0 2px #fff8; }
+.coord { position: absolute; font-size: 11px; color: #0008; }
+.coord.f { right: 3px; bottom: 2px; }
+.coord.r { left: 3px; top: 2px; }
+.moves {
+  margin-top: 12px; columns: 2; font-family: ui-monospace, monospace;
+  font-size: .9rem; max-height: 200px; overflow: auto; padding-left: 2em;
+}
+.promo {
+  position: fixed; inset: 0; background: #000a; display: flex;
+  align-items: center; justify-content: center; gap: 10px;
+}
+.promo button { font-size: 48px; width: 80px; height: 80px; }
+.hidden { display: none; }

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schach</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>♞ Schach</h1>
+    <div class="controls">
+      <label>Modus
+        <select id="mode">
+          <option value="pvp">2 Spieler</option>
+          <option value="ai" selected>Gegen Computer</option>
+        </select>
+      </label>
+      <button id="undo">↶ Zurück</button>
+      <button id="flip">⇅ Brett drehen</button>
+      <button id="reset">Neues Spiel</button>
+    </div>
+    <div id="status" class="status"></div>
+    <div id="board" class="board"></div>
+    <ol id="moves" class="moves"></ol>
+  </main>
+  <div id="promo" class="promo hidden"></div>
+  <script src="chess.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>
