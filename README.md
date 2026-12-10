@@ -7,7 +7,9 @@ Ein vollständiges Schachspiel im Browser – reines HTML, CSS und JavaScript, o
 - Alle Regeln: Rochade, En passant, Bauernumwandlung (mit Auswahl), Schach, Schachmatt, Patt
 - Remis durch 50-Züge-Regel, dreifache Stellungswiederholung und ungenügendes Material
 - Zwei Modi: **2 Spieler** an einem Gerät oder **gegen den Computer** (Alpha-Beta-Suche mit Schlagzug-Verlängerung)
-- Zugliste in algebraischer Notation, Zug zurücknehmen, Brett drehen
+- Modernes, responsives Design mit Animationen, Ziehen & Ablegen oder Klicken
+- Drei Stärkestufen, geschlagene Figuren und Materialvorteil
+- Zugliste in algebraischer Notation, Zug zurücknehmen (auch Strg+Z), Brett drehen
 - Hervorhebung von möglichen Zügen, letztem Zug und Schach
 
 ## Spielen

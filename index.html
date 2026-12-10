@@ -3,28 +3,88 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f1117">
 <title>Schach</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main>
-    <h1>♞ Schach</h1>
-    <div class="controls">
-      <label>Modus
-        <select id="mode">
-          <option value="pvp">2 Spieler</option>
-          <option value="ai" selected>Gegen Computer</option>
-        </select>
-      </label>
-      <button id="undo">↶ Zurück</button>
-      <button id="flip">⇅ Brett drehen</button>
-      <button id="reset">Neues Spiel</button>
-    </div>
-    <div id="status" class="status"></div>
-    <div id="board" class="board"></div>
-    <ol id="moves" class="moves"></ol>
-  </main>
-  <div id="promo" class="promo hidden"></div>
+  <div class="app">
+    <section class="play">
+      <div class="player" id="top-player">
+        <div class="avatar" id="top-avatar"></div>
+        <div class="pinfo">
+          <div class="pname" id="top-name"></div>
+          <div class="captured" id="top-captured"></div>
+        </div>
+        <div class="turn-dot"></div>
+      </div>
+
+      <div class="board-wrap">
+        <div id="board" class="board"></div>
+      </div>
+
+      <div class="player" id="bottom-player">
+        <div class="avatar" id="bottom-avatar"></div>
+        <div class="pinfo">
+          <div class="pname" id="bottom-name"></div>
+          <div class="captured" id="bottom-captured"></div>
+        </div>
+        <div class="turn-dot"></div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <header class="brand">
+        <div class="logo">♞</div>
+        <div>
+          <h1>Schach</h1>
+          <p id="status" class="status">Weiß am Zug</p>
+        </div>
+      </header>
+
+      <div class="group">
+        <span class="label">Modus</span>
+        <div class="segmented" id="mode">
+          <button data-value="ai" class="active">Gegen Computer</button>
+          <button data-value="pvp">2 Spieler</button>
+        </div>
+      </div>
+
+      <div class="group" id="level-group">
+        <span class="label">Stärke</span>
+        <div class="segmented" id="level">
+          <button data-value="1">Leicht</button>
+          <button data-value="3" class="active">Mittel</button>
+          <button data-value="4">Schwer</button>
+        </div>
+      </div>
+
+      <div class="group grow">
+        <span class="label">Züge</span>
+        <div class="moves" id="moves"><div class="empty">Noch keine Züge</div></div>
+      </div>
+
+      <div class="actions">
+        <button class="btn" id="undo" title="Zug zurücknehmen">
+          <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>
+          Zurück
+        </button>
+        <button class="btn" id="flip" title="Brett drehen">
+          <svg viewBox="0 0 24 24"><path d="M7 4v16M7 4 3 8M7 4l4 4M17 20V4m0 16-4-4m4 4 4-4"/></svg>
+          Drehen
+        </button>
+        <button class="btn primary" id="reset">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          Neues Spiel
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <div id="modal" class="modal hidden">
+    <div class="card" id="modal-card"></div>
+  </div>
+
   <script src="chess.js"></script>
   <script src="ui.js"></script>
 </body>
