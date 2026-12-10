@@ -5,72 +5,132 @@ const Board3D = (() => {
   const COLORS = {
     light: 0xdfe3ea, dark: 0x7f91ae, frame: 0x262b3a,
     sel: 0x6f8dff, last: 0xf2c94c, check: 0xff3b4e,
-    white: 0xf3ece0, black: 0x1d1f26,
+    white: 0xf0e6d2, black: 0x1a1b20,
   };
   const pos = i => new T.Vector3(i % 8 - 3.5, 0, Math.floor(i / 8) - 3.5);
 
-  /* ---------- Figuren-Geometrie ---------- */
+  /* ---------- Figuren-Geometrie (Staunton-Stil) ---------- */
 
-  const BASE = [[0, 0], [0.4, 0], [0.42, 0.025], [0.42, 0.075], [0.385, 0.105], [0.34, 0.115], [0.34, 0.145], [0.3, 0.165]];
-  const lathe = pts => new T.LatheGeometry(pts.map(([x, y]) => new T.Vector2(x, y)), 48);
-  const sphere = (r, y) => { const g = new T.SphereGeometry(r, 32, 20); g.translate(0, y, 0); return g; };
-  const box = (w, h, d, x, y, z) => { const g = new T.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
+  // Profil aus Abschnitten: [x, y] = harter Punkt, { s: [[x, y], ...] } = weich interpolierter Bogen
+  function profile(parts) {
+    const out = [];
+    for (const p of parts) {
+      if (Array.isArray(p)) out.push(new T.Vector2(p[0], p[1]));
+      else {
+        const pts = new T.SplineCurve(p.s.map(([x, y]) => new T.Vector2(x, y))).getPoints(p.n || 18);
+        out.push(...pts);
+      }
+    }
+    return out;
+  }
+  const lathe = parts => new T.LatheGeometry(profile(parts), 64);
+  const sphere = (r, y) => { const g = new T.SphereGeometry(r, 40, 24); g.translate(0, y, 0); return g; };
+
+  // gemeinsamer Sockel mit Hohlkehle und Ring
+  const BASE = [
+    [0, 0], [0.36, 0], { s: [[0.375, 0.008], [0.382, 0.03], [0.378, 0.055]], n: 6 },
+    { s: [[0.36, 0.07], [0.33, 0.085], [0.305, 0.11]], n: 10 },
+    { s: [[0.318, 0.125], [0.33, 0.142], [0.318, 0.16], [0.29, 0.172]], n: 10 },
+  ];
+
+  function extrudeY(shape, depth, bevel = 0.012, y = 0) {
+    const g = new T.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 24 });
+    g.rotateX(-Math.PI / 2); g.translate(0, y, 0);
+    return g;
+  }
+
+  function merlons(n, rIn, rOut, y, h, gap) {
+    const out = [];
+    for (let k = 0; k < n; k++) {
+      const a0 = (k / n) * Math.PI * 2 + gap / 2, a1 = ((k + 1) / n) * Math.PI * 2 - gap / 2;
+      const s = new T.Shape();
+      s.absarc(0, 0, rOut, a0, a1, false);
+      s.absarc(0, 0, rIn, a1, a0, true);
+      out.push([extrudeY(s, h, 0.012, y), 'body']);
+    }
+    return out;
+  }
 
   function knightHead() {
     const s = new T.Shape();
-    s.moveTo(-0.24, 0.16);
-    s.lineTo(0.22, 0.16);
-    s.quadraticCurveTo(0.24, 0.3, 0.12, 0.46);
-    s.quadraticCurveTo(0.2, 0.56, 0.3, 0.6);
-    s.quadraticCurveTo(0.37, 0.64, 0.35, 0.72);
-    s.quadraticCurveTo(0.33, 0.79, 0.22, 0.83);
-    s.lineTo(0.12, 0.9);
-    s.lineTo(0.09, 1.02);
-    s.lineTo(0.02, 0.93);
-    s.lineTo(-0.04, 0.99);
-    s.lineTo(-0.08, 0.88);
-    s.quadraticCurveTo(-0.24, 0.8, -0.28, 0.58);
-    s.quadraticCurveTo(-0.31, 0.36, -0.24, 0.16);
+    s.moveTo(-0.21, 0.17);
+    s.lineTo(0.22, 0.17);
+    s.bezierCurveTo(0.27, 0.3, 0.2, 0.42, 0.1, 0.5);
+    s.bezierCurveTo(0.16, 0.57, 0.28, 0.6, 0.36, 0.65);
+    s.bezierCurveTo(0.43, 0.69, 0.44, 0.78, 0.37, 0.82);
+    s.bezierCurveTo(0.3, 0.86, 0.2, 0.89, 0.15, 0.95);
+    s.lineTo(0.13, 1.08);
+    s.bezierCurveTo(0.09, 1.05, 0.05, 1.01, 0.03, 0.99);
+    s.bezierCurveTo(-0.08, 1.0, -0.2, 0.93, -0.26, 0.78);
+    s.bezierCurveTo(-0.32, 0.62, -0.31, 0.4, -0.21, 0.17);
     const g = new T.ExtrudeGeometry(s, {
-      depth: 0.2, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.035, bevelSegments: 4, curveSegments: 16,
+      depth: 0.2, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.05, bevelSegments: 8, curveSegments: 40,
     });
     g.translate(0, 0, -0.1);
+    // Kopf zur Schnauze und zum Scheitel hin schmaler formen
+    const p = g.attributes.position;
+    for (let k = 0; k < p.count; k++) {
+      const x = p.getX(k), y = p.getY(k);
+      p.setZ(k, p.getZ(k) * taper(x, y));
+    }
+    g.computeVertexNormals();
+    return g;
+  }
+  const taper = (x, y) => 1 - 0.32 * Math.max(0, Math.min(1, (x - 0.02) / 0.4)) - 0.25 * Math.max(0, (y - 0.85) / 0.25);
+
+  function kingCross() {
+    const s = new T.Shape(), a = 0.035, b = 0.1, t = 0.33, m = 0.2;
+    // Kreuz mit leicht ausgestellten Enden
+    s.moveTo(-a, 0); s.lineTo(a, 0); s.lineTo(a, m - a); s.lineTo(b, m - a - 0.01); s.lineTo(b, m + a + 0.01);
+    s.lineTo(a, m + a); s.lineTo(a + 0.01, t); s.lineTo(-a - 0.01, t); s.lineTo(-a, m + a); s.lineTo(-b, m + a + 0.01);
+    s.lineTo(-b, m - a - 0.01); s.lineTo(-a, m - a); s.lineTo(-a, 0);
+    const g = new T.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.016, bevelSegments: 3 });
+    g.translate(0, 1.2, -0.025);
     return g;
   }
 
   // Liefert für jeden Typ eine Liste von [Geometrie, 'body' | 'detail']
   function buildParts() {
-    const merlons = [];
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2, g = box(0.13, 0.11, 0.1, 0, 0, 0);
-      g.rotateY(-a); g.translate(Math.cos(a) * 0.255, 0.84, Math.sin(a) * 0.255);
-      merlons.push([g, 'body']);
-    }
-    const crownBalls = [];
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2, g = sphere(0.04, 0);
-      g.translate(Math.cos(a) * 0.235, 0.99, Math.sin(a) * 0.235);
-      crownBalls.push([g, 'body']);
-    }
-    const slit = box(0.02, 0.16, 0.16, 0, 0, 0);
-    slit.rotateY(Math.PI / 2); slit.rotateX(0.55); slit.translate(0, 0.79, 0.13);
+    const crownPoints = (n, r, y, size) => {
+      const out = [];
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2;
+        const g = new T.ConeGeometry(size * 0.9, size * 2.4, 16); g.translate(0, size * 1.2, 0);
+        g.rotateZ(-0.35); g.rotateY(-a); g.translate(Math.cos(a) * r, y, Math.sin(a) * r);
+        out.push([g, 'body']);
+        out.push([sphere(size * 0.75, 0).translate(Math.cos(a) * (r + size * 0.95), y + size * 2.5, Math.sin(a) * (r + size * 0.95)), 'body']);
+      }
+      return out;
+    };
+    const slit = new T.BoxGeometry(0.13, 0.024, 0.07);
+    slit.rotateZ(0.6); slit.translate(0, 0.9, 0.158);
 
     return {
-      P: [[lathe([...BASE, [0.26, 0.2], [0.19, 0.3], [0.14, 0.43], [0.13, 0.48], [0.2, 0.5], [0.2, 0.535], [0.1, 0.56], [0, 0.56]]), 'body'],
-          [sphere(0.15, 0.67), 'body']],
-      R: [[lathe([...BASE, [0.29, 0.2], [0.25, 0.32], [0.24, 0.62], [0.3, 0.66], [0.32, 0.7], [0.32, 0.79], [0.2, 0.79], [0.2, 0.75], [0, 0.75]]), 'body'],
-          ...merlons],
-      N: [[lathe([...BASE, [0.3, 0.2], [0, 0.2]]), 'body'], [knightHead(), 'body'],
-          [sphere(0.035, 0.0).translate(0.13, 0.8, 0.155), 'detail'], [sphere(0.035, 0.0).translate(0.13, 0.8, -0.155), 'detail']],
-      B: [[lathe([...BASE, [0.25, 0.2], [0.17, 0.32], [0.13, 0.5], [0.2, 0.53], [0.2, 0.565], [0.12, 0.59], [0.18, 0.67], [0.205, 0.76],
-                  [0.17, 0.86], [0.09, 0.94], [0, 0.97]]), 'body'],
-          [sphere(0.055, 1.01), 'body'], [slit, 'detail']],
-      Q: [[lathe([...BASE, [0.28, 0.2], [0.19, 0.35], [0.14, 0.62], [0.23, 0.67], [0.23, 0.705], [0.14, 0.73], [0.2, 0.88], [0.25, 0.97],
-                  [0.2, 0.98], [0.12, 0.95], [0, 0.96]]), 'body'],
-          [sphere(0.08, 1.0), 'body'], [sphere(0.045, 1.1), 'body'], ...crownBalls],
-      K: [[lathe([...BASE, [0.29, 0.2], [0.2, 0.35], [0.15, 0.66], [0.24, 0.71], [0.24, 0.745], [0.15, 0.77], [0.215, 0.95], [0.215, 0.99],
-                  [0.12, 1.02], [0, 1.03]]), 'body'],
-          [box(0.075, 0.28, 0.075, 0, 1.16, 0), 'body'], [box(0.22, 0.075, 0.075, 0, 1.18, 0), 'body']],
+      P: [[lathe([...BASE, { s: [[0.27, 0.19], [0.2, 0.27], [0.145, 0.38], [0.115, 0.47]] },
+                  { s: [[0.17, 0.49], [0.195, 0.505], [0.19, 0.53], [0.11, 0.545]], n: 10 }, [0, 0.55]]), 'body'],
+          [sphere(0.145, 0.665), 'body']],
+      R: [[lathe([...BASE, { s: [[0.285, 0.19], [0.255, 0.3], [0.232, 0.45], [0.235, 0.58], [0.26, 0.64]] },
+                  { s: [[0.29, 0.66], [0.305, 0.685], [0.295, 0.705]], n: 8 }, [0.28, 0.715], [0.285, 0.73],
+                  { s: [[0.3, 0.76], [0.31, 0.82], [0.305, 0.87]], n: 8 }, [0.2, 0.87], [0.2, 0.83], [0, 0.83]]), 'body'],
+          ...merlons(5, 0.2, 0.305, 0.87, 0.085, 0.22)],
+      N: [[lathe([...BASE, { s: [[0.29, 0.19], [0.3, 0.205], [0.27, 0.215]], n: 6 }, [0, 0.215]]), 'body'], [knightHead(), 'body'],
+          [sphere(0.03, 0).translate(0.16, 0.87, 0.165 * taper(0.16, 0.87)), 'detail'],
+          [sphere(0.03, 0).translate(0.16, 0.87, -0.165 * taper(0.16, 0.87)), 'detail'],
+          [sphere(0.022, 0).translate(0.385, 0.73, 0.1), 'detail'], [sphere(0.022, 0).translate(0.385, 0.73, -0.1), 'detail']],
+      B: [[lathe([...BASE, { s: [[0.265, 0.19], [0.19, 0.3], [0.14, 0.46], [0.12, 0.6]] },
+                  { s: [[0.19, 0.625], [0.21, 0.645], [0.2, 0.67], [0.12, 0.69]], n: 10 },
+                  { s: [[0.15, 0.74], [0.19, 0.83], [0.18, 0.93], [0.12, 1.01], [0.04, 1.06]], n: 24 }, [0, 1.065]]), 'body'],
+          [sphere(0.05, 1.11), 'body'], [slit, 'detail']],
+      Q: [[lathe([...BASE, { s: [[0.285, 0.19], [0.2, 0.33], [0.145, 0.55], [0.13, 0.76]] },
+                  { s: [[0.21, 0.79], [0.235, 0.81], [0.225, 0.835], [0.14, 0.855]], n: 10 },
+                  { s: [[0.16, 0.93], [0.21, 1.03], [0.25, 1.1]], n: 14 }, [0.245, 1.115], [0.17, 1.11], [0, 1.1]]), 'body'],
+          ...crownPoints(9, 0.215, 1.09, 0.035),
+          [sphere(0.12, 1.1).scale(1, 0.75, 1).translate(0, 0.28, 0), 'body'], [sphere(0.055, 1.27), 'body']],
+      K: [[lathe([...BASE, { s: [[0.29, 0.19], [0.205, 0.33], [0.15, 0.55], [0.135, 0.78]] },
+                  { s: [[0.22, 0.81], [0.245, 0.83], [0.235, 0.855], [0.145, 0.875]], n: 10 },
+                  { s: [[0.165, 0.95], [0.215, 1.06], [0.235, 1.13]], n: 14 }, [0.225, 1.155],
+                  { s: [[0.17, 1.17], [0.1, 1.2], [0.04, 1.215]], n: 10 }, [0, 1.215]]), 'body'],
+          [kingCross(), 'body']],
     };
   }
 
@@ -92,7 +152,7 @@ const Board3D = (() => {
     const pmrem = new T.PMREMGenerator(renderer);
     const envScene = new T.Scene();
     envScene.add(new T.Mesh(new T.SphereGeometry(20, 32, 16), new T.MeshBasicMaterial({ color: 0x1b1f2c, side: T.BackSide })));
-    for (const [x, y, z, w, h, c] of [[-6, 9, 6, 10, 6, 0xffffff], [8, 4, -6, 6, 4, 0xb9a6ff], [0, -8, 0, 30, 30, 0x0c0e14]]) {
+    for (const [x, y, z, w, h, c] of [[-6, 9, 6, 10, 6, 0xffffff], [8, 4, -6, 6, 4, 0x8a8478], [0, -8, 0, 30, 30, 0x0c0e14]]) {
       const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: c, side: T.DoubleSide }));
       m.position.set(x, y, z); m.lookAt(0, 0, 0); envScene.add(m);
     }
@@ -109,8 +169,8 @@ const Board3D = (() => {
     sun.shadow.normalBias = 0.025;
     sun.shadow.radius = 5;
     scene.add(sun);
-    const rim = new T.DirectionalLight(0xb7a8f5, 0.45);
-    rim.position.set(6, 5, -8);
+    const rim = new T.DirectionalLight(0xdcd6ff, 0.35);
+    rim.position.set(4, 2.5, -9);
     scene.add(rim);
 
     /* ---------- Holztexturen (prozedural) ---------- */
@@ -233,10 +293,10 @@ const Board3D = (() => {
 
     // Figuren-Vorlagen
     const mats = {
-      w: new T.MeshPhysicalMaterial({ color: COLORS.white, roughness: 0.28, clearcoat: 0.7, clearcoatRoughness: 0.2, sheen: 0.3 }),
-      b: new T.MeshPhysicalMaterial({ color: COLORS.black, roughness: 0.22, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.1 }),
+      w: new T.MeshPhysicalMaterial({ color: COLORS.white, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.28, sheen: 0.5, sheenColor: 0xfff6e6, sheenRoughness: 0.5 }),
+      b: new T.MeshPhysicalMaterial({ color: COLORS.black, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12 }),
     };
-    const detailMat = { w: new T.MeshStandardMaterial({ color: 0x2a2f3d }), b: new T.MeshStandardMaterial({ color: 0x9aa3bd }) };
+    const detailMat = { w: new T.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 0.4 }), b: new T.MeshStandardMaterial({ color: 0xb08d57, roughness: 0.35, metalness: 0.6 }) };
     const parts = buildParts();
     function makePiece(p) {
       const g = new T.Group();
@@ -301,7 +361,7 @@ const Board3D = (() => {
     }
 
     /* ---------- Kamera ---------- */
-    const cam = { az: 0, azTarget: 0, polar: 0.66, radius: 19.8 };
+    const cam = { az: 0, azTarget: 0, polar: 0.8, radius: 19.6 };
     function placeCamera() {
       const { az, polar, radius } = cam;
       camera.position.set(Math.sin(az) * Math.sin(polar) * radius, Math.cos(polar) * radius, Math.cos(az) * Math.sin(polar) * radius);
