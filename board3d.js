@@ -5,7 +5,7 @@ const Board3D = (() => {
   const COLORS = {
     light: 0xdfe3ea, dark: 0x7f91ae, frame: 0x262b3a,
     sel: 0x6f8dff, last: 0xf2c94c, check: 0xff3b4e,
-    white: 0xf0e6d2, black: 0x1a1b20,
+    white: 0xf0e6d2, black: 0x202228,
   };
   const pos = i => new T.Vector3(i % 8 - 3.5, 0, Math.floor(i / 8) - 3.5);
 
@@ -169,9 +169,11 @@ const Board3D = (() => {
     sun.shadow.normalBias = 0.025;
     sun.shadow.radius = 5;
     scene.add(sun);
-    const rim = new T.DirectionalLight(0xdcd6ff, 0.35);
-    rim.position.set(4, 2.5, -9);
-    scene.add(rim);
+    // Kameraabhängige Lichter: Fülllicht aus Blickrichtung und zwei Gegenlichter von hinten,
+    // die die Kanten der Figuren aufhellen – so heben sich dunkle Figuren voneinander ab.
+    const headLight = new T.DirectionalLight(0xffffff, 0.55);
+    const rimL = new T.DirectionalLight(0xdfe7ff, 1.7), rimR = new T.DirectionalLight(0xfff0dc, 1.3);
+    scene.add(headLight, rimL, rimR);
 
     /* ---------- Holztexturen (prozedural) ---------- */
     let seed = 7;
@@ -294,7 +296,8 @@ const Board3D = (() => {
     // Figuren-Vorlagen
     const mats = {
       w: new T.MeshPhysicalMaterial({ color: COLORS.white, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.28, sheen: 0.5, sheenColor: 0xfff6e6, sheenRoughness: 0.5 }),
-      b: new T.MeshPhysicalMaterial({ color: COLORS.black, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12 }),
+      b: new T.MeshPhysicalMaterial({ color: COLORS.black, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1, envMapIntensity: 1.6,
+        sheen: 0.6, sheenColor: 0x8a96b4, sheenRoughness: 0.35 }),
     };
     const detailMat = { w: new T.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 0.4 }), b: new T.MeshStandardMaterial({ color: 0xb08d57, roughness: 0.35, metalness: 0.6 }) };
     const parts = buildParts();
@@ -366,6 +369,11 @@ const Board3D = (() => {
       const { az, polar, radius } = cam;
       camera.position.set(Math.sin(az) * Math.sin(polar) * radius, Math.cos(polar) * radius, Math.cos(az) * Math.sin(polar) * radius);
       camera.lookAt(0, -0.6, 0.35 * Math.cos(az));
+      const len = Math.hypot(camera.position.x, camera.position.z) || 1;
+      const bx = -camera.position.x / len, bz = -camera.position.z / len;   // vom Betrachter weg
+      headLight.position.set(camera.position.x, camera.position.y + 4, camera.position.z);
+      rimL.position.set(bx * 10 - bz * 7, 5, bz * 10 + bx * 7);
+      rimR.position.set(bx * 10 + bz * 7, 5, bz * 10 - bx * 7);
     }
 
     /* ---------- Eingabe ---------- */
